@@ -4,6 +4,7 @@
 # SPDX-License-Identifier: BSD-3-Clause
 
 __all__ = [
+    "rewards",
     "object_position_in_robot_root_frame",
     "object_ee_distance",
     "object_goal_distance",
@@ -18,6 +19,7 @@ __all__ = [
     "joint_vel_l2_clipped",
 ]
 
+from . import rewards
 from .observations import object_position_in_robot_root_frame
 from .rewards import (
     EeGoalAfterGrasp,

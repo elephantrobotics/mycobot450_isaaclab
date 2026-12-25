@@ -18,6 +18,12 @@ pyrightconfig.json
 
 .venv-backup-*/
 AGENTS.md
+/.agents/
+/skills/developer/rk-diagnostics/
+
+# Local measurements for the matched wrist assembly.
+/src/mycobot450_isaaclab/assets/data/lift/pro450_f100_11.json
+/src/mycobot450_isaaclab/assets/data/lift/pro450_11_response.json.gz
 
 # Keep local regression tests out of the source delivery.
 /tests/

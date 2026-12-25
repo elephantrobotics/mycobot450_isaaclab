@@ -101,6 +101,11 @@ override-dependencies = [
 
 [tool.uv.build-backend]
 module-name = "mycobot450_isaaclab"
+# Keep device-specific measurements out of source distributions and wheels.
+source-exclude = [
+    "src/mycobot450_isaaclab/assets/data/lift/pro450_f100_11.json",
+    "src/mycobot450_isaaclab/assets/data/lift/pro450_11_response.json.gz",
+]
 
 [tool.ruff]
 line-length = 120

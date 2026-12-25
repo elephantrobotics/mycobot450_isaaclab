@@ -42,6 +42,22 @@ READ_PARAMETER_RANGES = {
 }
 
 
+def read_encoder_reference(client):
+    """Read both six-axis references, preserving a failed reply for diagnostics."""
+    records = {}
+    for method in ("get_servo_encoders", "get_zero_pos"):
+        record = records[method] = {"request_unix_ns": time.time_ns()}
+        try:
+            result = getattr(client, method)()
+            record["result"] = result
+            if not isinstance(result, list) or len(result) != 6 or any(type(v) is not int for v in result):
+                record["error"] = "Expected six integer encoder counts"
+        except Exception as exc:
+            record["error"] = f"{type(exc).__name__}: {exc}"
+        record["response_unix_ns"] = time.time_ns()
+    return records
+
+
 def _check_robot_status(status):
     """Validate the complete Pro450 fault reply; the moving flag is informational."""
     # 4.0.7 returns 8 flags, then 12 entries: zero or a list of active fault bits.
@@ -568,6 +584,17 @@ def _observe_stop(
         sleep(min(0.05, max(0, deadline - clock())))
 
 
+def confirm_fresh_mode(robot, previous):
+    """Select latest-target mode if needed and verify with an independent SDK read."""
+    if type(previous) is not int or previous not in (0, 1):
+        raise RuntimeError(f"Invalid get_fresh_mode() readback: {previous!r}")
+    reply = robot.call("set_fresh_mode", 1, timeout=5.0) if previous == 0 else None
+    actual = robot.call("get_fresh_mode")
+    if type(actual) is not int or actual != 1:
+        raise RuntimeError(f"Expected get_fresh_mode()=1, got {actual!r} (before={previous}, set reply={reply!r})")
+    return reply
+
+
 def prepare_stream(robot, *, sleep=time.sleep, low_latency=False):
     """Prepare a stationary arm, optionally selecting the short motion buffer for Reach."""
     state = {name: robot.call(name) for name in ("is_power_on", "get_control_mode", "get_fresh_mode")}
@@ -584,14 +611,12 @@ def prepare_stream(robot, *, sleep=time.sleep, low_latency=False):
     if type(opening) not in (int, float) or not math.isfinite(opening) or not 0 <= opening <= 100:
         raise RuntimeError("Prepare streaming requires valid F100 feedback")
     changed = state["get_fresh_mode"] != 1
-    acknowledged = not changed or robot.call("set_fresh_mode", 1, timeout=5.0) == 1
-    if robot.call("get_fresh_mode") != 1:
-        raise RuntimeError("Fresh-target mode readback did not confirm mode 1")
+    reply = confirm_fresh_mode(robot, state["get_fresh_mode"])
     result = dict(
         mode="prepare_stream",
         error=None,
         mode_changed=changed,
-        mode_write_acknowledged=acknowledged,
+        mode_write_acknowledged=not changed or reply == 1,
         fresh_mode=1,
         arm_motion_commands=0,
         gripper_motion_commands=0,
